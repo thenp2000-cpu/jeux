@@ -1,0 +1,275 @@
+<!--
+Star Academy Online - Version multijoueur (téléphones)
+
+PROBLÈME CORRIGÉ:
+L'erreur "io is not defined" apparaît lorsque le fichier
+/socket.io/socket.io.js n'est pas chargé.
+
+Cette version :
+- vérifie si Socket.IO est chargé
+- affiche une erreur claire si le serveur Node n'est pas lancé
+- ajoute des protections côté client
+
+INSTALLATION
+
+1. Installer Node.js
+2. Créer un dossier projet
+3. Créer cette structure :
+
+project/
+ ├ server.js
+ └ public/
+     └ index.html
+
+4. Installer dépendances :
+
+npm init -y
+npm install express socket.io
+
+5. Lancer le serveur
+
+node server.js
+
+6. Ouvrir sur téléphone :
+http://IP_DE_TON_PC:3000
+
+Exemple:
+http://192.168.1.45:3000
+-->
+
+
+/* ================= SERVER.JS ================= */
+
+/*
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+// sert le dossier public
+app.use(express.static("public"));
+
+let players = [];
+let scores = [];
+let positions = [];
+let turn = 0;
+
+const board = [
+"Départ","Chant","Quiz","Danse","Défi","Prime",
+"Quiz","Bonus","Danse","Nomination",
+"Chant","Quiz","Défi","Prime","Bonus",
+"Danse","Quiz","Défi","Nomination","Prime",
+"Quiz","Chant","Défi","Bonus","FINALE"
+];
+
+io.on("connection", socket => {
+
+console.log("Joueur connecté", socket.id);
+
+socket.on("join", name => {
+
+players.push({id:socket.id,name});
+scores.push(0);
+positions.push(0);
+
+io.emit("update",{players,scores,positions,turn});
+
+});
+
+socket.on("roll",()=>{
+
+if(players.length === 0) return;
+
+if(players[turn].id !== socket.id) return;
+
+let dice = Math.floor(Math.random()*6)+1;
+positions[turn]+=dice;
+
+let space = board[positions[turn]];
+
+if(space==="Quiz") scores[turn]+=3;
+if(space==="Chant") scores[turn]+=4;
+if(space==="Danse") scores[turn]+=2;
+if(space==="Défi") scores[turn]+=5;
+if(space==="Prime") scores[turn]+=6;
+if(space==="Bonus") scores[turn]+=2;
+if(space==="Nomination") scores[turn]-=3;
+
+if(positions[turn]>=board.length-1){
+
+let max=-999;
+let winner="";
+
+players.forEach((p,i)=>{
+if(scores[i]>max){max=scores[i];winner=p.name}
+});
+
+io.emit("winner",winner);
+return;
+
+}
+
+turn=(turn+1)%players.length;
+
+io.emit("update",{players,scores,positions,turn,dice});
+
+});
+
+socket.on("disconnect",()=>{
+console.log("Joueur déconnecté",socket.id);
+});
+
+});
+
+server.listen(3000,()=>{
+console.log("Serveur lancé sur http://localhost:3000");
+});
+*/
+
+
+<!-- ================= INDEX.HTML ================= -->
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Star Academy Online</title>
+
+<!-- socket.io fourni automatiquement par le serveur -->
+<script src="/socket.io/socket.io.js"></script>
+
+<style>
+body{font-family:Arial;background:#111;color:white;text-align:center}
+#board{display:grid;grid-template-columns:repeat(5,70px);gap:6px;justify-content:center;margin:20px}
+.cell{width:70px;height:70px;background:#333;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;white-space:pre-line}
+.player{background:#ffcc00;color:black;font-weight:bold}
+button{padding:10px 20px;margin:10px;font-size:16px;border:none;border-radius:8px}
+</style>
+</head>
+<body>
+
+<h1>🎤 Star Academy Online</h1>
+
+<div id="login">
+<input id="name" placeholder="Ton nom">
+<button onclick="join()">Rejoindre la partie</button>
+</div>
+
+<h2 id="turn"></h2>
+<button onclick="roll()">🎲 Lancer le dé</button>
+
+<div id="board"></div>
+
+<h3>Scores</h3>
+<div id="scores"></div>
+
+<script>
+
+// Vérifie que socket.io est chargé
+if(typeof io === "undefined"){
+
+alert("Erreur: Socket.IO n'est pas chargé.\nAssure-toi que le serveur Node.js est lancé.");
+
+}
+
+const socket = typeof io !== "undefined" ? io() : null;
+
+const board=[
+"Départ","Chant","Quiz","Danse","Défi","Prime",
+"Quiz","Bonus","Danse","Nomination",
+"Chant","Quiz","Défi","Prime","Bonus",
+"Danse","Quiz","Défi","Nomination","Prime",
+"Quiz","Chant","Défi","Bonus","FINALE"
+]
+
+function createBoard(){
+
+let boardDiv=document.getElementById("board");
+boardDiv.innerHTML="";
+
+board.forEach((s,i)=>{
+
+let div=document.createElement("div");
+div.className="cell";
+div.id="c"+i;
+div.innerText=s;
+
+boardDiv.appendChild(div);
+
+});
+
+}
+
+createBoard();
+
+function join(){
+
+if(!socket) return;
+
+let name=document.getElementById("name").value;
+
+if(!name){
+alert("Entre un nom");
+return;
+}
+
+socket.emit("join",name);
+document.getElementById("login").style.display="none";
+
+}
+
+function roll(){
+
+if(!socket) return;
+
+socket.emit("roll");
+
+}
+
+if(socket){
+
+socket.on("update",data=>{
+
+let {players,scores,positions,turn}=data;
+
+// reset board
+createBoard();
+
+positions.forEach((p,i)=>{
+
+let cell=document.getElementById("c"+p);
+
+if(cell){
+cell.classList.add("player");
+cell.innerText=board[p]+"\n"+players[i].name;
+}
+
+});
+
+let scoreHTML="";
+players.forEach((p,i)=>{
+scoreHTML+=p.name+" : "+scores[i]+" pts<br>";
+});
+
+
+document.getElementById("scores").innerHTML=scoreHTML;
+
+if(players[turn])
+
+document.getElementById("turn").innerText="Tour de "+players[turn].name;
+
+});
+
+socket.on("winner",name=>{
+alert("🏆 "+name+" gagne la Star Academy !");
+});
+
+}
+
+</script>
+
+</body>
+</html>
